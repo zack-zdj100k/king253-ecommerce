@@ -39,6 +39,22 @@ describe("Product admin", () => {
     await expect(createVariant(testDb, p.id, { sku: "KING-TEE-BLK-M-001", size: "L", color: "Black" }, actor)).rejects.toThrow(/SKU is already used/)
   })
 
+  it("a suggested SKU already used by another product takes the next free number", async () => {
+    const jeans = await saveProduct(testDb, null, { ...base, name: "Jeans A", status: "draft", price: 4000 }, actor)
+    const other = await saveProduct(testDb, null, { ...base, name: "Jeans B", status: "draft", price: 4000 }, actor)
+    await createVariant(testDb, jeans.id, { sku: "KING-OVER-BLE-29-001", size: "29", color: "Bleu" }, actor)
+    await createVariant(testDb, jeans.id, { sku: "KING-OVER-BLE-29-004", size: "30", color: "Bleu" }, actor)
+    const v = await createVariant(testDb, other.id, { sku: "KING-OVER-BLE-29-001", size: "29", color: "Bleu", autoSku: true }, actor)
+    expect(v!.sku).toBe("KING-OVER-BLE-29-005")
+    // A free suggestion is kept as it is.
+    const w = await createVariant(testDb, other.id, { sku: "KING-OVER-BLE-30-002", size: "30", color: "Bleu", autoSku: true }, actor)
+    expect(w!.sku).toBe("KING-OVER-BLE-30-002")
+    // A SKU typed by hand is never changed: still a clear error.
+    await expect(createVariant(testDb, other.id, { sku: "KING-OVER-BLE-29-001", size: "31", color: "Bleu" }, actor)).rejects.toThrow(/SKU is already used/)
+    // Same size + colour twice on one product is still refused, even with a suggested SKU.
+    await expect(createVariant(testDb, other.id, { sku: "KING-OVER-BLE-29-009", size: "29", color: "Bleu", autoSku: true }, actor)).rejects.toThrow(/size \+ colour already exists/)
+  })
+
   it("variants reserved by open orders cannot be deleted; sold variants keep their size", async () => {
     const { wilaya } = await seedDelivery()
     const prod = await seedProduct({ slug: "ordered", price: 3000, variants: [{ size: "M", color: "Black", physical: 5 }] })

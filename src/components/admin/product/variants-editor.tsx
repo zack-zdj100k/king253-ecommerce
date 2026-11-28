@@ -396,6 +396,8 @@ function AddSizes({ productId, colour, base, next, existing }: { productId: stri
               // No opening stock here: each colour's stock is entered per size and shop in its stock rows.
               initialStock: 0,
               initialStoreId: null,
+              // Suggested SKU: if another product already uses it, the server takes the next free number.
+              autoSku: true,
             })
             if (!r.ok) return r
           }
@@ -447,6 +449,8 @@ function AddColour({ productId, base, next, offset, pricing }: { productId: stri
               // No opening stock: stock is entered per size and shop in the colour's stock rows.
               initialStock: 0,
               initialStoreId: null,
+              // Suggested SKU: if another product already uses it, the server takes the next free number.
+              autoSku: true,
             })
             if (!r.ok) return r
           }

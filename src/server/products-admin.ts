@@ -190,39 +190,90 @@ function friendlyUnique(error: unknown): never {
   throw error
 }
 
-/** Creates a variant. Opening stock is recorded through the stock ledger, never written silently. */
+/**
+ * Suggested SKUs are built from the category, colour and size (KING-OVER-BLE-29-001), and SKUs are unique
+ * across the whole shop. Two products in the same category with the same colour and size therefore asked
+ * for the same SKU, and the second one was refused. For a suggested SKU, use the next number that is free
+ * in the whole shop instead: KING-OVER-BLE-29-001 taken → KING-OVER-BLE-29-002.
+ */
+async function freeSku(db: Db, wanted: string) {
+  const match = wanted.match(/^(.*)-(\d{3,})$/)
+  if (!match) return wanted
+  const [, prefix, number] = match
+  const escaped = prefix.replace(/[\\%_]/g, (c) => `\\${c}`)
+  const taken = await db
+    .select({ sku: productVariants.sku })
+    .from(productVariants)
+    .where(sql`${productVariants.sku} like ${`${escaped}-%`}`)
+  if (!taken.some((t) => t.sku === wanted)) return wanted
+  const highest = taken.reduce((m, t) => {
+    const n = t.sku.slice(prefix.length + 1)
+    return /^\d+$/.test(n) ? Math.max(m, Number(n)) : m
+  }, Number(number))
+  return `${prefix}-${String(highest + 1).padStart(3, "0")}`
+}
+
+const isSkuClash = (error: unknown) => {
+  const e = error as { constraint_name?: string; cause?: { constraint_name?: string } } | null
+  return (e?.cause?.constraint_name ?? e?.constraint_name) === "product_variants_sku_unique"
+}
+
+/**
+ * Creates a variant. Opening stock is recorded through the stock ledger, never written silently.
+ * `autoSku`: the SKU is only a suggestion, so a taken one is replaced by the next free number.
+ */
 export async function createVariant(
   db: Db,
   productId: string,
-  raw: VariantInput & { initialStock?: number; initialStoreId?: number | null },
+  raw: VariantInput & { initialStock?: number; initialStoreId?: number | null; autoSku?: boolean },
   actor: Actor
 ) {
   const parsed = variantInput.safeParse(raw)
   if (!parsed.success) throw new AppError("VALIDATION", parsed.error.issues[0]?.message ?? "Check the variant.")
   const initial = Number(raw.initialStock ?? 0)
   if (!Number.isInteger(initial) || initial < 0) throw new AppError("INVALID_STOCK", "Opening stock must be 0 or more.")
+  // Two admins saving at the same moment can still pick the same free number: try again a few times.
+  for (let attempt = 0; raw.autoSku && attempt < 3; attempt++) {
+    parsed.data.sku = await freeSku(db, parsed.data.sku)
+    try {
+      return await insertVariant(db, productId, parsed.data, raw.initialStoreId, initial, actor)
+    } catch (error) {
+      if (!isSkuClash(error)) friendlyUnique(error)
+    }
+  }
   try {
-    return await db.transaction(async (tx) => {
-      const [variant] = await tx.insert(productVariants).values({ ...parsed.data, productId }).returning()
-      await addVariantToProductShops(tx, productId, variant.id)
-      if (initial > 0 && actor.userId) {
-        // Default = the first shop in the admin's display order that sells it (same as the picker shows).
-        const shops = await tx
-          .select({ storeId: productStores.storeId })
-          .from(productStores)
-          .innerJoin(stores, eq(stores.id, productStores.storeId))
-          .where(and(eq(productStores.productId, productId), eq(productStores.active, true)))
-          .orderBy(asc(stores.sortOrder), asc(stores.name))
-        const storeId = raw.initialStoreId ?? shops[0]?.storeId
-        if (!storeId) throw new AppError("NO_SHOP", "Choose the shops that sell this product before adding stock.")
-        await adjustPhysicalStock(tx, { variantId: variant.id, storeId, newPhysical: initial, reason: "Opening stock", actorUserId: actor.userId })
-      }
-      await audit(tx, actor, "variant.create", "product", productId, { sku: variant.sku, initial })
-      return variant
-    })
+    return await insertVariant(db, productId, parsed.data, raw.initialStoreId, initial, actor)
   } catch (error) {
     friendlyUnique(error)
   }
+}
+
+function insertVariant(
+  db: Db,
+  productId: string,
+  data: z.output<typeof variantInput>,
+  initialStoreId: number | null | undefined,
+  initial: number,
+  actor: Actor
+) {
+  return db.transaction(async (tx) => {
+    const [variant] = await tx.insert(productVariants).values({ ...data, productId }).returning()
+    await addVariantToProductShops(tx, productId, variant.id)
+    if (initial > 0 && actor.userId) {
+      // Default = the first shop in the admin's display order that sells it (same as the picker shows).
+      const shops = await tx
+        .select({ storeId: productStores.storeId })
+        .from(productStores)
+        .innerJoin(stores, eq(stores.id, productStores.storeId))
+        .where(and(eq(productStores.productId, productId), eq(productStores.active, true)))
+        .orderBy(asc(stores.sortOrder), asc(stores.name))
+      const storeId = initialStoreId ?? shops[0]?.storeId
+      if (!storeId) throw new AppError("NO_SHOP", "Choose the shops that sell this product before adding stock.")
+      await adjustPhysicalStock(tx, { variantId: variant.id, storeId, newPhysical: initial, reason: "Opening stock", actorUserId: actor.userId })
+    }
+    await audit(tx, actor, "variant.create", "product", productId, { sku: variant.sku, initial })
+    return variant
+  })
 }
 
 export async function updateVariant(db: Db, variantId: string, raw: VariantInput, actor: Actor) {

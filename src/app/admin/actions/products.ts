@@ -53,10 +53,13 @@ export async function saveProductAction(productId: string | null, input: Product
   return result
 }
 
-export async function createVariantAction(productId: string, input: VariantInput & { initialStock?: number; initialStoreId?: number | null }) {
+export async function createVariantAction(
+  productId: string,
+  input: VariantInput & { initialStock?: number; initialStoreId?: number | null; autoSku?: boolean }
+) {
   return adminAction(
     async ({ actor }) => {
-      await createVariant(db, id.parse(productId), input, actor)
+      await createVariant(db, id.parse(productId), { ...input, autoSku: input.autoSku === true }, actor)
     },
     { revalidate: productPaths(productId), message: "Variant added." }
   )
