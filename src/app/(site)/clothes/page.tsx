@@ -9,6 +9,7 @@ import { FeaturedHero } from "@/components/shop/clothes/featured-hero"
 import { CategoryTiles } from "@/components/shop/clothes/category-tiles"
 import { AssembleLook } from "@/components/shop/clothes/assemble-look"
 import { ClothesValues, JoinBand } from "@/components/shop/clothes/clothes-values"
+import { ScrollCue } from "@/components/product/scroll-cue"
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("pages")
@@ -72,6 +73,8 @@ export default async function ClothesPage({ searchParams }: PageProps<"/clothes"
       <AssembleLook products={lookProducts} content={look} />
       <ClothesValues content={{ ...basics, features: pairs(basics.features) }} />
       <JoinBand content={join} />
+      {/* The hero and the categories fill the first screens: point the way down to the pieces. */}
+      <ScrollCue targets={["new-collection-title"]} />
     </>
   )
 }
