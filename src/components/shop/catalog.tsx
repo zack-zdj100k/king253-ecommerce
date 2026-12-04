@@ -4,7 +4,7 @@ import * as React from "react"
 import { useTranslations } from "next-intl"
 import Link from "next/link"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ChevronDown, SlidersHorizontal, X } from "lucide-react"
+import { Check, ChevronDown, LoaderCircle, SlidersHorizontal, X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { formatDA } from "@/lib/money"
@@ -13,6 +13,13 @@ import { ProductCard } from "@/components/shop/product-card"
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 
 const SORTS: Sort[] = ["featured", "newest", "price_asc", "price_desc", "popular", "rating"]
+const GENDERS = ["men", "women", "unisex"] as const
+
+type Patch = Record<string, string | string[] | null>
+/** The same list with `value` added, or removed when it was already chosen. */
+const toggled = (list: string[] | undefined, value: string) =>
+  list?.some((v) => v.toUpperCase() === value.toUpperCase()) ? list.filter((v) => v.toUpperCase() !== value.toUpperCase()) : [...(list ?? []), value]
+const has = (list: string[] | undefined, value: string) => !!list?.some((v) => v.toUpperCase() === value.toUpperCase())
 
 type Facets = {
   categories: { slug: string; name: string }[]
@@ -55,11 +62,12 @@ export function Catalog({
 
   /** Update the URL; the server re-queries the database. */
   const update = React.useCallback(
-    (patch: Record<string, string | null>) => {
+    (patch: Patch) => {
       const next = new URLSearchParams(params.toString())
       for (const [k, v] of Object.entries(patch)) {
-        if (v === null || v === "") next.delete(k)
-        else next.set(k, v)
+        next.delete(k)
+        // Filters with several choices are repeated in the URL: ?size=M&size=L.
+        for (const value of Array.isArray(v) ? v : [v]) if (value) next.append(k, value)
       }
       if (!("page" in patch)) next.delete("page")
       const qs = next.toString()
@@ -68,9 +76,11 @@ export function Catalog({
     [params, pathname, router]
   )
 
-  const activeCount = [filters.size, filters.color, filters.gender, filters.inStock ? "1" : undefined, filters.minPrice, filters.maxPrice].filter(
-    (v) => v !== undefined
-  ).length
+  const activeCount =
+    (filters.size?.length ?? 0) +
+    (filters.color?.length ?? 0) +
+    (filters.gender?.length ?? 0) +
+    [filters.inStock ? "1" : undefined, filters.minPrice, filters.maxPrice].filter((v) => v !== undefined).length
   // A subcategory selected → its main category stays highlighted and its siblings show as chips.
   const selected = filters.category ?? ""
   const activeMain = facets.subcategories.find((c) => c.slug === selected)?.parentSlug ?? selected
@@ -128,7 +138,7 @@ export function Catalog({
               {t("pieces", { count: total })}
             </p>
             <div className="flex min-w-0 items-center gap-2">
-              <FilterSheet facets={facets} filters={filters} update={update} activeCount={activeCount} />
+              <FilterSheet facets={facets} filters={filters} update={update} activeCount={activeCount} total={total} pending={pending} />
               <label className="relative flex min-w-0 items-center">
                 <span className="sr-only">{t("sort")}</span>
                 <select
@@ -178,9 +188,9 @@ export function Catalog({
         {(filters.q || activeCount > 0) && (
           <div className="mb-8 flex flex-wrap gap-2">
             {filters.q && <Chip label={`“${filters.q}”`} onClear={() => update({ q: null })} />}
-            {filters.size && <Chip label={t("size", { size: filters.size })} onClear={() => update({ size: null })} />}
-            {filters.color && <Chip label={filters.color} onClear={() => update({ color: null })} />}
-            {filters.gender && <Chip label={t(`gender_${filters.gender}`)} onClear={() => update({ gender: null })} />}
+            {filters.size?.map((size) => <Chip key={`s-${size}`} label={t("size", { size })} onClear={() => update({ size: toggled(filters.size, size) })} />)}
+            {filters.color?.map((colour) => <Chip key={`c-${colour}`} label={colour} onClear={() => update({ color: toggled(filters.color, colour) })} />)}
+            {filters.gender?.map((g) => <Chip key={`g-${g}`} label={t(`gender_${g}`)} onClear={() => update({ gender: toggled(filters.gender, g) })} />)}
             {filters.inStock && <Chip label={t("inStock")} onClear={() => update({ stock: null })} />}
             {filters.minPrice !== undefined && <Chip label={t("from", { price: formatDA(filters.minPrice) })} onClear={() => update({ min: null })} />}
             {filters.maxPrice !== undefined && <Chip label={t("upTo", { price: formatDA(filters.maxPrice) })} onClear={() => update({ max: null })} />}
@@ -263,11 +273,15 @@ function FilterSheet({
   filters,
   update,
   activeCount,
+  total,
+  pending,
 }: {
   facets: Facets
   filters: CatalogFilters
-  update: (patch: Record<string, string | null>) => void
+  update: (patch: Patch) => void
   activeCount: number
+  total: number
+  pending: boolean
 }) {
   const t = useTranslations("catalog")
   const [open, setOpen] = React.useState(false)
@@ -275,9 +289,10 @@ function FilterSheet({
   const [max, setMax] = React.useState(filters.maxPrice?.toString() ?? "")
   const option = (active: boolean) =>
     cn(
-      "king-label h-10 border px-3 text-[0.625rem] transition-colors",
+      "king-label inline-flex h-10 items-center gap-2 border px-3 text-[0.625rem] transition-colors",
       active ? "border-king-bright-red bg-king-red/15 text-king-white" : "border-white/15 text-king-muted hover:text-king-white"
     )
+  const tick = (active: boolean) => (active ? <Check className="size-3 text-king-bright-red" aria-hidden /> : null)
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -289,44 +304,56 @@ function FilterSheet({
       <SheetContent side="right" data-lenis-prevent className="gap-0 overflow-y-auto border-white/10 bg-king-near-black p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-sm">
         <div className="border-b border-white/10 px-6 py-6">
           <SheetTitle className="king-label text-king-white">{t("filters")}</SheetTitle>
-          <SheetDescription className="sr-only">{t("filtersHelp")}</SheetDescription>
+          <SheetDescription className="mt-2 text-sm text-king-gray">{t("severalHint")}</SheetDescription>
         </div>
         <div className="space-y-8 px-6 py-6">
           <FilterGroup title={t("availability")}>
-            <button type="button" className={option(!!filters.inStock)} onClick={() => update({ stock: filters.inStock ? null : "1" })}>
-              In stock only
+            <button type="button" aria-pressed={!!filters.inStock} className={option(!!filters.inStock)} onClick={() => update({ stock: filters.inStock ? null : "1" })}>
+              {tick(!!filters.inStock)}
+              {t("inStock")}
             </button>
           </FilterGroup>
           {facets.sizes.length > 0 && (
             <FilterGroup title={t("sizeTitle")}>
-              {facets.sizes.map((s) => (
-                <button key={s} type="button" className={option(filters.size === s)} onClick={() => update({ size: filters.size === s ? null : s })}>
-                  {s}
-                </button>
-              ))}
+              {facets.sizes.map((s) => {
+                const on = has(filters.size, s)
+                return (
+                  <button key={s} type="button" aria-pressed={on} className={option(on)} onClick={() => update({ size: toggled(filters.size, s) })}>
+                    {tick(on)}
+                    {s}
+                  </button>
+                )
+              })}
             </FilterGroup>
           )}
           {facets.colours.length > 0 && (
             <FilterGroup title={t("colour")}>
-              {facets.colours.map((c) => (
-                <button
-                  key={c.name}
-                  type="button"
-                  className={cn(option(filters.color === c.name), "inline-flex items-center gap-2")}
-                  onClick={() => update({ color: filters.color === c.name ? null : c.name })}
-                >
-                  <span className="size-3 rounded-full ring-1 ring-white/25" style={{ backgroundColor: c.hex ?? "#555" }} aria-hidden />
-                  {c.name}
-                </button>
-              ))}
+              {facets.colours.map((c) => {
+                const on = has(filters.color, c.name)
+                return (
+                  <button key={c.name} type="button" aria-pressed={on} className={option(on)} onClick={() => update({ color: toggled(filters.color, c.name) })}>
+                    <span
+                      className={cn("grid size-3.5 place-items-center rounded-full ring-1", on ? "ring-king-bright-red" : "ring-white/25")}
+                      style={{ backgroundColor: c.hex ?? "#555" }}
+                      aria-hidden
+                    />
+                    {c.name}
+                    {tick(on)}
+                  </button>
+                )
+              })}
             </FilterGroup>
           )}
           <FilterGroup title={t("fitFor")}>
-            {(["men", "women", "unisex"] as const).map((g) => (
-              <button key={g} type="button" className={option(filters.gender === g)} onClick={() => update({ gender: filters.gender === g ? null : g })}>
-                {t(`gender_${g}`)}
-              </button>
-            ))}
+            {GENDERS.map((g) => {
+              const on = has(filters.gender, g)
+              return (
+                <button key={g} type="button" aria-pressed={on} className={option(on)} onClick={() => update({ gender: toggled(filters.gender, g) })}>
+                  {tick(on)}
+                  {t(`gender_${g}`)}
+                </button>
+              )
+            })}
           </FilterGroup>
           <FilterGroup title={`${t("price")}${facets.priceRange.min !== null ? ` · ${formatDA(facets.priceRange.min)} – ${formatDA(facets.priceRange.max)}` : ""}`}>
             <form
@@ -345,6 +372,30 @@ function FilterSheet({
               </button>
             </form>
           </FilterGroup>
+        </div>
+        {/* Choices apply as they are tapped; this shows the result and closes the panel. */}
+        <div className="sticky bottom-0 mt-auto flex items-center gap-3 border-t border-white/10 bg-king-near-black/95 px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
+          {activeCount > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setMin("")
+                setMax("")
+                update({ size: null, color: null, gender: null, stock: null, min: null, max: null })
+              }}
+              className="king-label h-12 shrink-0 px-2 text-[0.625rem] text-king-gray hover:text-king-white"
+            >
+              {t("clearAll")}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="king-label inline-flex h-12 flex-1 items-center justify-center gap-2 bg-king-red px-4 text-[0.65rem] text-king-white transition-colors hover:bg-king-bright-red"
+          >
+            {pending && <LoaderCircle className="size-3.5 animate-spin" aria-hidden />}
+            {t("showResults", { count: total })}
+          </button>
         </div>
       </SheetContent>
     </Sheet>

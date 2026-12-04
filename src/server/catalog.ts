@@ -40,9 +40,12 @@ export type Sort = (typeof SORTS)[number]
 export type CatalogFilters = {
   q?: string
   category?: string
-  size?: string
-  color?: string
-  gender?: "men" | "women" | "unisex"
+  /** Several can be chosen: a product matches when it has any of them. */
+  size?: string[]
+  /** Several can be chosen: a product matches when it has any of them. */
+  color?: string[]
+  /** Several can be chosen; unisex pieces always match. */
+  gender?: ("men" | "women" | "unisex")[]
   minPrice?: number
   maxPrice?: number
   inStock?: boolean
@@ -167,6 +170,11 @@ const ORDER: Record<Sort, SQL> = {
 
 export const PAGE_SIZE = 24
 
+/** Up to 30 distinct, trimmed, upper-case filter values (the form the filter lists show). */
+export function normalisedChoices(values: string[] | undefined) {
+  return [...new Set((values ?? []).map((v) => v.trim().toUpperCase().slice(0, 60)).filter(Boolean))].slice(0, 30)
+}
+
 export async function listProducts(db: DbOrTx, f: CatalogFilters = {}) {
   const where: SQL[] = [sql`p.status = 'published'`]
   const q = f.q?.trim().slice(0, 80)
@@ -177,10 +185,16 @@ export async function listProducts(db: DbOrTx, f: CatalogFilters = {}) {
   }
   // A main category also shows the products of its subcategories.
   if (f.category) where.push(sql`(c.slug = ${f.category} or c.parent_id = (select pc.id from categories pc where pc.slug = ${f.category}))`)
-  if (f.gender) where.push(sql`p.gender in (${f.gender}, 'unisex')`)
+  // Within one group any choice matches (M or L); different groups must all match (M or L, and black).
+  const list = (values: string[]) => sql.join(values.map((v) => sql`${v}`), sql`, `)
+  const genders = (f.gender ?? []).slice(0, 3)
+  if (genders.length) where.push(sql`p.gender::text in (${list(genders)}, 'unisex')`)
   const stockClause = f.inStock ? sql`and ${SELLABLE_V} > 0` : sql``
-  if (f.size) where.push(sql`exists (select 1 from product_variants v where v.product_id = p.id and v.active and v.size = ${f.size} ${stockClause})`)
-  if (f.color) where.push(sql`exists (select 1 from product_variants v where v.product_id = p.id and v.active and v.color = ${f.color} ${stockClause})`)
+  // Matched like the filter lists them: "m", "M " and "M" are one size.
+  const sizes = normalisedChoices(f.size)
+  const colours = normalisedChoices(f.color)
+  if (sizes.length) where.push(sql`exists (select 1 from product_variants v where v.product_id = p.id and v.active and upper(trim(v.size)) in (${list(sizes)}) ${stockClause})`)
+  if (colours.length) where.push(sql`exists (select 1 from product_variants v where v.product_id = p.id and v.active and upper(trim(v.color)) in (${list(colours)}) ${stockClause})`)
   if (f.inStock) where.push(sql`agg.available > 0`)
   if (f.minPrice !== undefined) where.push(sql`${CARD_PRICE} >= ${f.minPrice}`)
   if (f.maxPrice !== undefined) where.push(sql`${CARD_PRICE} <= ${f.maxPrice}`)
@@ -359,8 +373,11 @@ export async function getCatalogFacets(db: DbOrTx) {
       .from(categories)
       .where(and(eq(categories.active, true), sql`(${categories.parentId} is null or exists (select 1 from categories pc where pc.id = ${categories.parentId} and pc.active))`))
       .orderBy(asc(categories.sortOrder), asc(categories.name)),
-    db.execute(sql`select distinct v.size from product_variants v join products p on p.id = v.product_id where p.status = 'published' and v.active`),
-    db.execute(sql`select distinct on (v.color) v.color, v.color_hex from product_variants v join products p on p.id = v.product_id where p.status = 'published' and v.active order by v.color`),
+    // One entry per size / colour however it was typed ("Blue", "BLUE ", "blue" → BLUE).
+    db.execute(sql`select distinct upper(trim(v.size)) as size from product_variants v join products p on p.id = v.product_id
+      where p.status = 'published' and v.active and trim(v.size) <> ''`),
+    db.execute(sql`select upper(trim(v.color)) as color, max(v.color_hex) as color_hex from product_variants v join products p on p.id = v.product_id
+      where p.status = 'published' and v.active and trim(v.color) <> '' group by upper(trim(v.color)) order by 1`),
     db.execute(sql`select min(${EFFECTIVE})::int as min, max(${EFFECTIVE})::int as max
       from product_variants v join products p on p.id = v.product_id where p.status = 'published' and v.active`),
   ])

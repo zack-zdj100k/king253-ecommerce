@@ -70,7 +70,9 @@ export function useProductSelection() {
  * of its own yet, so the page is never empty.
  */
 export function imagesForColour<I extends Crop & { color?: string | null }>(images: I[], colour: string | null): I[] {
-  const own = colour ? images.filter((i) => i.color === colour) : []
+  // Matched like the admin types it: "Blue " or "blue" is the same colour as "BLUE".
+  const key = colour?.trim().toLowerCase()
+  const own = key ? images.filter((i) => i.color?.trim().toLowerCase() === key) : []
   if (own.length) return own
   const shared = images.filter((i) => !i.color)
   return shared.length ? shared : images

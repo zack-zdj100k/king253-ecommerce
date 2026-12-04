@@ -175,7 +175,9 @@
     "view": "View {name}",
     "viewAll": "View all clothes",
     "viewDetails": "View details",
-    "viewDetailsPrice": "View details — {price}"
+    "viewDetailsPrice": "View details — {price}",
+    "severalHint": "Pick as many as you like — each choice updates the list.",
+    "showResults": "Show {count, plural, one {# piece} other {# pieces}}"
   },
   "checkout": {
     "accountNote": "Your account is created with your phone number — sign in later with phone + password.",
@@ -446,7 +448,9 @@
     "unavailable": "This product is no longer available.",
     "unsave": "Remove from wishlist",
     "wearWith": "Wear it with",
-    "zoomHint": "Hover to zoom · click for full screen"
+    "zoomHint": "Hover to zoom · click for full screen",
+    "scrollCue": "Keep scrolling",
+    "scrollCueLabel": "Scroll down to more pieces"
   },
   "referral": {
     "choose": "Choose…",

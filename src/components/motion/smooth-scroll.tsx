@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import Lenis from "lenis"
 
 import { gsap, ScrollTrigger } from "@/lib/gsap"
+import { cameBack, restoreCard, watchHistoryMoves } from "@/lib/scroll-memory"
 
 /**
  * Scrolling: native for the wheel and touch (no smoothing lag); Lenis runs on
@@ -15,6 +16,7 @@ export function SmoothScroll() {
   const pathname = usePathname()
 
   React.useEffect(() => {
+    watchHistoryMoves()
     // Native wheel/touch scrolling — instant and as fast as the device allows.
     // Lenis only drives programmatic jumps (e.g. #section links) and feeds ScrollTrigger.
     const lenis = new Lenis({
@@ -51,7 +53,16 @@ export function SmoothScroll() {
   React.useEffect(() => {
     lenisRef.current?.resize()
     const id = requestAnimationFrame(() => ScrollTrigger.refresh())
-    const hash = window.location.hash.slice(1)
+    // Back to a list: the product card that was opened comes back into view.
+    const back = cameBack()
+    const stopRestore = back
+      ? restoreCard((y) => {
+          if (lenisRef.current) lenisRef.current.scrollTo(y, { immediate: true, force: true })
+          else window.scrollTo(0, y)
+        })
+      : null
+    // A #section link is honoured on a new visit, never on Back (the visitor was elsewhere on the page).
+    const hash = back ? "" : window.location.hash.slice(1)
     const jump = hash
       ? window.setTimeout(() => {
           const target = document.getElementById(decodeURIComponent(hash))
@@ -62,6 +73,7 @@ export function SmoothScroll() {
       : undefined
     return () => {
       cancelAnimationFrame(id)
+      stopRestore?.()
       if (jump) window.clearTimeout(jump)
     }
   }, [pathname])

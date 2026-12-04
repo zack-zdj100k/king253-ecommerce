@@ -175,7 +175,9 @@
     "view": "Voir {name}",
     "viewAll": "Voir tous les vêtements",
     "viewDetails": "Voir le détail",
-    "viewDetailsPrice": "Voir le détail — {price}"
+    "viewDetailsPrice": "Voir le détail — {price}",
+    "severalHint": "Plusieurs choix possibles — la liste se met à jour à chaque choix.",
+    "showResults": "Voir {count, plural, one {# pièce} other {# pièces}}"
   },
   "checkout": {
     "accountNote": "Ton compte est créé avec ton numéro — connecte-toi ensuite avec téléphone + mot de passe.",
@@ -446,7 +448,9 @@
     "unavailable": "Ce produit n'est plus disponible.",
     "unsave": "Retirer des favoris",
     "wearWith": "À porter avec",
-    "zoomHint": "Survole pour zoomer · clique pour le plein écran"
+    "zoomHint": "Survole pour zoomer · clique pour le plein écran",
+    "scrollCue": "Continuez à défiler",
+    "scrollCueLabel": "Descendre vers d’autres pièces"
   },
   "referral": {
     "choose": "Choisir…",

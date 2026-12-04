@@ -22,7 +22,7 @@ describe("Catalog search & filters (database side)", () => {
     const all = await listProducts(testDb)
     expect(all.products.map((p) => p.slug).sort()).toEqual(["hoodie-black", "tee-white"])
 
-    const sizeL = await listProducts(testDb, { size: "L", inStock: true })
+    const sizeL = await listProducts(testDb, { size: ["L"], inStock: true })
     expect(sizeL.products.map((p) => p.slug)).toEqual(["tee-white"]) // hoodie L has 0 available
 
     const cheap = await listProducts(testDb, { maxPrice: 3000, sort: "price_asc" })
@@ -34,6 +34,26 @@ describe("Catalog search & filters (database side)", () => {
 
     const facets = await getCatalogFacets(testDb)
     expect(facets.sizes).toEqual(["M", "L"])
+  })
+
+  it("several sizes / colours at once, typed in any case, listed once", async () => {
+    await seedProduct({ slug: "hoodie-black", price: 6000, variants: [{ size: "M", color: "Black", physical: 3 }] })
+    await seedProduct({ slug: "tee-white", price: 2500, variants: [{ size: "l ", color: "White", physical: 2 }] })
+    await seedProduct({ slug: "cap-blue", price: 1500, variants: [{ size: "XL", color: "blue ", physical: 2 }, { size: "M", color: "BLUE", physical: 1 }] })
+
+    const ml = await listProducts(testDb, { size: ["M", "L"] })
+    expect(ml.products.map((p) => p.slug).sort()).toEqual(["cap-blue", "hoodie-black", "tee-white"])
+
+    const colours = await listProducts(testDb, { color: ["white", "Blue"] })
+    expect(colours.products.map((p) => p.slug).sort()).toEqual(["cap-blue", "tee-white"])
+
+    // Groups combine: (M or L) and Black.
+    const both = await listProducts(testDb, { size: ["M", "L"], color: ["Black"] })
+    expect(both.products.map((p) => p.slug)).toEqual(["hoodie-black"])
+
+    const facets = await getCatalogFacets(testDb)
+    expect(facets.sizes).toEqual(["M", "L", "XL"])
+    expect(facets.colours.map((c) => c.name)).toEqual(["BLACK", "BLUE", "WHITE"])
   })
 
   it("product page derives availability per variant", async () => {

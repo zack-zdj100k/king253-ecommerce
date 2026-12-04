@@ -17,6 +17,7 @@ import { BuyBox } from "@/components/product/buy-box"
 import { ProductGallery } from "@/components/product/product-gallery"
 import { RecentlyViewed } from "@/components/product/recently-viewed"
 import { ReviewsSection, Stars } from "@/components/product/reviews"
+import { ScrollCue } from "@/components/product/scroll-cue"
 import { ProductCard } from "@/components/shop/product-card"
 import { ProductSelectionProvider } from "@/components/shop/variant-picker"
 
@@ -242,6 +243,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
 
             <RecentlyViewed exclude={product.slug} />
           </div>
+          <ScrollCue targets={related.length > 0 ? ["related-title", "reviews-title"] : ["reviews-title"]} />
         </div>
       </div>
     </>

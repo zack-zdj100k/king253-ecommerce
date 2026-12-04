@@ -71,7 +71,7 @@ export function BuyBox({
       </div>
 
       {variants.length ? (
-        <div ref={pickerRef} className={cn("scroll-mt-28 transition-colors", needSize && "rounded-sm ring-1 ring-king-bright-red ring-offset-8 ring-offset-king-black")}>
+        <div ref={pickerRef} data-cue-avoid className={cn("scroll-mt-28 transition-colors", needSize && "rounded-sm ring-1 ring-king-bright-red ring-offset-8 ring-offset-king-black")}>
           <VariantPicker variants={variants} selection={selection} colourImages={colourImages} />
           {needSize && (
             <p role="alert" className="mt-3 text-base text-king-bright-red">
@@ -108,7 +108,7 @@ export function BuyBox({
         </div>
       )}
 
-      <div className="space-y-3">
+      <div data-cue-avoid className="space-y-3">
         <Button
           variant="king"
           size="xl"

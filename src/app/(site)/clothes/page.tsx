@@ -16,6 +16,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
+/** Every value of a filter that can hold several (?size=M&size=L), capped. */
+const many = (v: string | string[] | undefined, max: number) =>
+  [...new Set((Array.isArray(v) ? v : v ? [v] : []).map((x) => x.trim().slice(0, 60)).filter(Boolean))].slice(0, max)
+const GENDERS = ["men", "women", "unisex"] as const
+type Gender = (typeof GENDERS)[number]
 const int = (v: string | undefined) => {
   const n = v ? Number.parseInt(v, 10) : Number.NaN
   return Number.isFinite(n) && n >= 0 ? n : undefined
@@ -24,13 +29,15 @@ const int = (v: string | undefined) => {
 export default async function ClothesPage({ searchParams }: PageProps<"/clothes">) {
   const p = await searchParams
   const sort = one(p.sort)
-  const gender = one(p.gender)
+  const genders = many(p.gender, 3).filter((g): g is Gender => (GENDERS as readonly string[]).includes(g))
+  const sizes = many(p.size, 30)
+  const colours = many(p.color, 30)
   const filters: CatalogFilters = {
     q: one(p.q)?.trim().slice(0, 80) || undefined,
     category: one(p.category)?.slice(0, 60) || undefined,
-    size: one(p.size)?.slice(0, 20) || undefined,
-    color: one(p.color)?.slice(0, 60) || undefined,
-    gender: gender === "men" || gender === "women" || gender === "unisex" ? gender : undefined,
+    size: sizes.length ? sizes : undefined,
+    color: colours.length ? colours : undefined,
+    gender: genders.length ? genders : undefined,
     minPrice: int(one(p.min)),
     maxPrice: int(one(p.max)),
     inStock: one(p.stock) === "1" || undefined,

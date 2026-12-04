@@ -9,6 +9,7 @@ import { getQuickViewAction, type QuickViewData } from "@/app/actions/shop"
 import { cn } from "@/lib/utils"
 import { formatDA } from "@/lib/money"
 import type { CardImage, ProductCardData } from "@/server/catalog"
+import { rememberCard } from "@/lib/scroll-memory"
 import { useShop } from "@/components/providers/shop-provider"
 import { ProductImage, productSizes } from "@/components/shop/product-image"
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet"
@@ -56,6 +57,7 @@ export function ProductCard({
   return (
     <article
       data-index={index}
+      data-product-slug={product.slug}
       className={cn(
         "group relative isolate overflow-hidden rounded-[18px] bg-king-card ring-1 ring-white/12 md:rounded-[22px]",
         "transition-shadow duration-500 hover:ring-king-bright-red/55 hover:shadow-[0_0_44px_-10px_rgba(212,20,20,0.6)] has-[:focus-visible]:ring-king-bright-red",
@@ -70,7 +72,12 @@ export function ProductCard({
           sizes={feature ? "(min-width: 1280px) 40vw, (min-width: 1024px) 50vw, 100vw" : productSizes(image, sizes)}
         />
       </div>
-      <Link href={`/product/${product.slug}`} aria-label={t("view", { name: product.name })} className="absolute inset-0 z-[1] focus-visible:outline-none" />
+      <Link
+        href={`/product/${product.slug}`}
+        onClick={() => rememberCard(product.slug)}
+        aria-label={t("view", { name: product.name })}
+        className="absolute inset-0 z-[1] focus-visible:outline-none"
+      />
 
       <HangTag price={product.price} compareAt={product.compareAt} soon={t("priceSoon")} feature={feature} />
 

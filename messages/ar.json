@@ -175,7 +175,9 @@
     "view": "عرض {name}",
     "viewAll": "عرض كل الملابس",
     "viewDetails": "عرض التفاصيل",
-    "viewDetailsPrice": "عرض التفاصيل — {price}"
+    "viewDetailsPrice": "عرض التفاصيل — {price}",
+    "severalHint": "اختر ما تشاء — تتحدّث القائمة مع كل اختيار.",
+    "showResults": "عرض {count, plural, =0 {لا قطع} one {قطعة واحدة} two {قطعتين} few {# قطع} many {# قطعة} other {# قطعة}}"
   },
   "checkout": {
     "accountNote": "يُنشأ حسابك برقم هاتفك — سجّل الدخول لاحقًا بالهاتف وكلمة المرور.",
@@ -446,7 +448,9 @@
     "unavailable": "هذا المنتج لم يعد متوفرًا.",
     "unsave": "أزل من المفضلة",
     "wearWith": "البسها مع",
-    "zoomHint": "مرّر للتكبير · انقر لملء الشاشة"
+    "zoomHint": "مرّر للتكبير · انقر لملء الشاشة",
+    "scrollCue": "واصل التمرير",
+    "scrollCueLabel": "انزل لرؤية قطع أخرى"
   },
   "referral": {
     "choose": "اختر…",

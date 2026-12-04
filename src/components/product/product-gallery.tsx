@@ -16,11 +16,34 @@ type GalleryImage = Crop & { color?: string | null }
 export function ProductGallery({ images, name }: { images: GalleryImage[]; name: string }) {
   const colour = useProductSelection()?.colour ?? null
   const shown = imagesForColour(images, colour)
-  return <Gallery key={colour ?? "all"} images={shown} name={colour ? `${name} — ${colour}` : name} />
+  const frameRef = React.useRef<HTMLDivElement>(null)
+  const lastColour = React.useRef(colour)
+
+  // A colour picked in the buy box (below the photos on phones, beside them on desktop) brings the
+  // photos of that colour into view, so the visitor sees the piece in the colour they chose.
+  React.useEffect(() => {
+    if (lastColour.current === colour) return
+    lastColour.current = colour
+    const el = frameRef.current
+    if (!el) return
+    const r = el.getBoundingClientRect()
+    const hiddenEnough = r.top < 0 || r.top > window.innerHeight * 0.35
+    if (!hiddenEnough) return
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    // Wait for the new photos to be laid out: a smooth scroll started during that re-render is cancelled.
+    const id = window.setTimeout(() => el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }), 60)
+    return () => window.clearTimeout(id)
+  }, [colour])
+
+  return (
+    <div ref={frameRef} className="scroll-mt-20 lg:scroll-mt-28">
+      <Gallery key={colour ?? "all"} images={shown} name={colour ? `${name} — ${colour}` : name} colour={colour} />
+    </div>
+  )
 }
 
 /** Gallery: hover-zoom on desktop, swipe on mobile, fullscreen viewer. */
-function Gallery({ images, name }: { images: Crop[]; name: string }) {
+function Gallery({ images, name, colour }: { images: Crop[]; name: string; colour?: string | null }) {
   const t = useTranslations("product")
   const [active, setActive] = React.useState(0)
   const [zoom, setZoom] = React.useState<{ x: number; y: number } | null>(null)
@@ -39,7 +62,16 @@ function Gallery({ images, name }: { images: Crop[]; name: string }) {
   }
 
   return (
-    <div className="animate-in duration-300 fade-in-0 motion-reduce:animate-none">
+    <div className="relative animate-in duration-300 fade-in-0 motion-reduce:animate-none">
+      {colour && (
+        <p
+          aria-hidden
+          className="king-label pointer-events-none absolute top-3 start-0 z-10 flex animate-in items-center gap-2 bg-king-black/70 py-2 pr-3 pl-2.5 text-[0.625rem] text-king-white backdrop-blur duration-500 fade-in-0 slide-in-from-left-3 motion-reduce:animate-none lg:start-[88px]"
+        >
+          <span className="size-1.5 rounded-full bg-king-bright-red shadow-[0_0_10px_2px_rgba(212,20,20,0.7)]" />
+          {colour}
+        </p>
+      )}
       {/* Mobile: swipeable strip */}
       <div
         ref={stripRef}
