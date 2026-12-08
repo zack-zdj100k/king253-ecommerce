@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl"
 
 import * as React from "react"
-import { Clock, Crosshair, ExternalLink, Loader2, MapPin, Navigation, Phone } from "lucide-react"
+import { Clock, Crosshair, ExternalLink, Loader2, MapPin, Phone } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { parseHours } from "@/lib/hours"
@@ -33,7 +33,8 @@ function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: numb
 const hasCoords = (s: PublicStore): s is PublicStore & { latitude: number; longitude: number } => s.latitude !== null && s.longitude !== null
 const fullAddress = (s: PublicStore) => [s.address, s.city, s.wilaya, "Algeria"].join(", ")
 const destination = (s: PublicStore) => (hasCoords(s) ? `${s.latitude},${s.longitude}` : fullAddress(s))
-const directionsUrl = (s: PublicStore) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination(s))}`
+/** The shop's own Google Maps link (set in Admin), or the place found from its coordinates / address. */
+const googleMapsUrl = (s: PublicStore) => s.mapUrl || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination(s))}`
 const embedUrl = (s: PublicStore) => `https://www.google.com/maps?q=${encodeURIComponent(destination(s))}&z=15&output=embed`
 const formatKm = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km < 10 ? km.toFixed(1) : Math.round(km)} km`)
 
@@ -157,17 +158,12 @@ export function StoreFinder({ stores, findLabel }: { stores: PublicStore[]; find
 
                   {/* Links sit above the card-wide select button. */}
                   <div className="relative z-10 mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
-                    <a href={directionsUrl(s)} target="_blank" rel="noreferrer" className="king-label inline-flex min-h-6 items-center gap-2 py-1 text-[0.625rem] text-king-white hover:text-king-bright-red">
-                      <Navigation className="size-3.5" aria-hidden /> {t("directions")}
+                    <a href={googleMapsUrl(s)} target="_blank" rel="noreferrer" className="king-label inline-flex min-h-6 items-center gap-2 py-1 text-[0.625rem] text-king-white hover:text-king-bright-red">
+                      <ExternalLink className="size-3.5" aria-hidden /> Google Maps
                     </a>
                     {s.phone && (
                       <a href={`tel:${s.phone.replace(/\s/g, "")}`} className="king-label inline-flex min-h-6 items-center gap-2 py-1 text-[0.625rem] text-king-muted hover:text-king-white">
                         <Phone className="size-3.5" aria-hidden /> {s.phone}
-                      </a>
-                    )}
-                    {s.mapUrl && (
-                      <a href={s.mapUrl} target="_blank" rel="noreferrer" className="king-label inline-flex min-h-6 items-center gap-2 py-1 text-[0.625rem] text-king-muted hover:text-king-white">
-                        <ExternalLink className="size-3.5" aria-hidden /> Google Maps
                       </a>
                     )}
                   </div>
@@ -196,8 +192,8 @@ export function StoreFinder({ stores, findLabel }: { stores: PublicStore[]; find
               {selected.address}, {selected.city}
             </p>
             <Button asChild variant="king" size="xl">
-              <a href={directionsUrl(selected)} target="_blank" rel="noreferrer">
-                <Navigation className="size-4" aria-hidden /> {t("getDirections")}
+              <a href={googleMapsUrl(selected)} target="_blank" rel="noreferrer">
+                <ExternalLink className="size-4" aria-hidden /> Google Maps
               </a>
             </Button>
           </div>
