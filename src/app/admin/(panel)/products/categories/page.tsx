@@ -15,6 +15,7 @@ export default async function CategoriesPage() {
       name: categories.name,
       slug: categories.slug,
       tagline: categories.tagline,
+      imageUrl: categories.imageUrl,
       parentId: categories.parentId,
       sortOrder: categories.sortOrder,
       active: categories.active,

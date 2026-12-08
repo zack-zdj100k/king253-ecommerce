@@ -79,3 +79,23 @@ describe("Categories and subcategories", () => {
     expect((await testDb.select().from(products).where(eq(products.id, a.product.id)))[0].categoryId).toBeNull()
   })
 })
+
+describe("Category photo", () => {
+  it("keeps its own uploaded photo, and only changes when a new one is saved", async () => {
+    const bags = await saveCategory(testDb, null, { name: "Bags", parentId: null, imageUrl: "/media/uploads/bags.webp" })
+    expect(bags.imageUrl).toBe("/media/uploads/bags.webp")
+    // Saving other fields keeps the photo.
+    const renamed = await saveCategory(testDb, bags.id, { name: "Sacs", slug: bags.slug, parentId: null, imageUrl: bags.imageUrl ?? "" })
+    expect(renamed.imageUrl).toBe("/media/uploads/bags.webp")
+    const facets = await getCatalogFacets(testDb)
+    expect(facets.categories.find((c) => c.slug === bags.slug)?.imageUrl).toBe("/media/uploads/bags.webp")
+    // Empty = back to the default photo.
+    expect((await saveCategory(testDb, bags.id, { name: "Sacs", slug: bags.slug, parentId: null, imageUrl: "" })).imageUrl).toBeNull()
+  })
+
+  it("refuses anything that is not a local image path", async () => {
+    for (const imageUrl of ["https://evil.example/x.webp", "//evil.example/x.png", "javascript:alert(1)", "/media/../.env", "/media/x.svg"]) {
+      await expect(saveCategory(testDb, null, { name: "Bad", parentId: null, imageUrl })).rejects.toThrow(/uploaded image/)
+    }
+  })
+})

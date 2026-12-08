@@ -41,7 +41,9 @@ export default async function HomePage() {
         content={{
           eyebrow: categories.eyebrow,
           title: categories.title,
-          crops: Object.fromEntries(DEFAULT_CATEGORIES.map((c) => [c.slug, categoryCrop(categories, c.slug)])),
+          crops: Object.fromEntries(
+            DEFAULT_CATEGORIES.map((c) => [c.slug, categoryCrop(categories, c.slug, facets?.categories.find((f) => f.slug === c.slug)?.imageUrl)])
+          ),
           names: Object.fromEntries((facets?.categories ?? []).map((c) => [c.slug, c.name])),
         }}
       />

@@ -61,7 +61,7 @@ export default async function ClothesPage({ searchParams }: PageProps<"/clothes"
   return (
     <>
       <FeaturedHero products={featured} content={hero} />
-      <CategoryTiles categories={facets.categories} crops={Object.fromEntries(facets.categories.map((c) => [c.slug, categoryCrop(categories, c.slug)]))} />
+      <CategoryTiles categories={facets.categories} crops={Object.fromEntries(facets.categories.map((c) => [c.slug, categoryCrop(categories, c.slug, c.imageUrl)]))} />
       <Catalog
         products={result.products}
         total={result.total}

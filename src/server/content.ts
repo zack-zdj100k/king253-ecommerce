@@ -430,8 +430,12 @@ export const lines = (value: string) =>
     .map((l) => l.trim())
     .filter(Boolean)
 
-/** Category photo: the tuned default crop, or an admin upload shown centred. */
-export function categoryCrop(content: ContentOf<"home.categories">, slug: string) {
+/**
+ * Category photo, first match wins: the photo set on the category itself (Admin → Categories),
+ * the older Admin → Content → Categories photo, then the tuned built-in crop. Uploads are shown centred.
+ */
+export function categoryCrop(content: ContentOf<"home.categories">, slug: string, own?: string | null) {
+  if (own) return { url: own, focusX: 50, focusY: 50, zoom: 1 }
   const fallback = CATEGORY_CROPS[slug] ?? CATEGORY_CROPS.jackets
   const url = (content as Record<string, string>)[`image_${slug}`]
   return !url || url === fallback.url ? fallback : { url, focusX: 50, focusY: 50, zoom: 1 }

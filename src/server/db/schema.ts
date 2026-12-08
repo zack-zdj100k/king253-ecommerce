@@ -260,6 +260,8 @@ export const categories = pgTable(
     slug: text("slug").notNull(),
     name: text("name").notNull(),
     tagline: text("tagline"),
+    /** The category's own photo (an upload under /media/…), shown on its tile; null = the built-in default. */
+    imageUrl: text("image_url"),
     /** Main category this one belongs to (e.g. Pants › Baggy jeans); null = main category. Two levels only. */
     parentId: integer("parent_id").references((): AnyPgColumn => categories.id, { onDelete: "set null" }),
     sortOrder: integer("sort_order").notNull().default(0),

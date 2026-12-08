@@ -367,6 +367,7 @@ export async function getCatalogFacets(db: DbOrTx) {
         slug: categories.slug,
         name: categories.name,
         tagline: categories.tagline,
+        imageUrl: categories.imageUrl,
         translations: categories.translations,
         parentSlug: sql<string | null>`(select pc.slug from categories pc where pc.id = "categories"."parent_id")`,
       })

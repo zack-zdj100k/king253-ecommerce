@@ -44,8 +44,9 @@ export async function mediaUsage(db: DbOrTx, url: string) {
       (select count(*) from products where og_image_url = ${url})::int as share_images,
       (select count(*) from order_items where image_url = ${url})::int as order_items,
       (select count(*) from testimonials where image_url = ${url})::int as testimonials,
+      (select count(*) from categories where image_url = ${url})::int as categories,
       (select count(*) from content_blocks where data::text like ${`%${url.replace(/[\\%_]/g, (c) => `\\${c}`)}%`})::int as page_sections
-  `)) as unknown as { product_photos: number; share_images: number; order_items: number; testimonials: number; page_sections: number }[]
+  `)) as unknown as { product_photos: number; share_images: number; order_items: number; testimonials: number; categories: number; page_sections: number }[]
   return row
 }
 
@@ -61,6 +62,7 @@ export async function deleteMedia(db: DbOrTx, url: string) {
       share_images: "product share images",
       order_items: "past orders",
       testimonials: "testimonials",
+      categories: "categories",
       page_sections: "page content",
     }
     throw new AppError("MEDIA_IN_USE", `Still used by ${uses.map(([k, n]) => `${n} ${labels[k]}`).join(", ")}. Replace it there first.`)

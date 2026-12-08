@@ -497,6 +497,14 @@ const categoryInput = z.object({
   name: z.string().trim().min(2, "Enter a category name.").max(60),
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9-]*$/, "Slug: lowercase, numbers, dashes.").max(60).optional(),
   tagline: z.string().trim().max(60).optional().transform((v) => v || null),
+  /** Its own photo: an uploaded (/media/…) or built-in (/images/…) image, or empty for the default. */
+  imageUrl: z
+    .string()
+    .trim()
+    .max(300)
+    .regex(/^(\/(?:media|images)\/(?:[\w-]+\/)*[\w.-]+\.(?:webp|jpe?g|png|avif))?$/i, "Choose an uploaded image.")
+    .optional()
+    .transform((v) => v || null),
   /** Main category for a subcategory (Pants › Baggy jeans); null = main category. */
   parentId: z.preprocess((v) => (v === "" || v === undefined ? null : v), z.coerce.number().int().positive().nullable()),
   sortOrder: z.coerce.number().int().min(0).max(1000).default(0),
